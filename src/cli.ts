@@ -16,8 +16,10 @@ Usage:
 Commands:
   stats       Market-wide perpetuals overview (24h volume, open interest, funding, top movers)
   scan        Filter and sort perpetual markets by volume, OI, 24h change, funding APR, or basis
+              (--book adds L2 spread, depth, and imbalance; --alert-* filters; --out exports)
   anomalies   Surface extreme funding rates, mark-oracle basis dislocations, and high Vol/OI turnover
   watch       Stream live WebSocket allMids moves with dry-run webhook alerts (--live to dispatch)
+              (--out <file> appends each alert to a JSONL or CSV log)
 
 Global options:
   --testnet   Connect to Hyperliquid testnet endpoints
@@ -30,6 +32,8 @@ Examples:
   hl-screener scan --min-volume 5000000 --min-oi 1000000 --sort funding --limit 15
   hl-screener anomalies --min-oi 250000 --limit 8
   hl-screener watch --coins BTC,ETH,SOL --min-move 0.05 --duration 15 --json
+  hl-screener scan --min-volume 5000000 --book --max-spread-bps 5 --sort spread --limit 10
+  hl-screener scan --min-oi 1000000 --alert-funding-apr 20 --alert-change-pct 5 --out alerts.jsonl
 `);
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "hyperliquid-market-screener",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-API-key TypeScript CLI market screener, stats dashboard, anomaly scanner, and live WebSocket watcher for Hyperliquid perpetuals powered by @siebly/hyperliquid-api.",
   "type": "module",
   "bin": {

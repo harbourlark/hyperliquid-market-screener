@@ -21,9 +21,12 @@ export interface MarketSnapshot {
   turnoverRatio: number;
 }
 
-export type SortField = 'volume' | 'oi' | 'change' | 'funding' | 'basis';
+export type SortField = 'volume' | 'oi' | 'change' | 'funding' | 'basis' | 'spread' | 'depth';
 
-export const VALID_SORT_FIELDS: readonly SortField[] = ['volume', 'oi', 'change', 'funding', 'basis'];
+export const VALID_SORT_FIELDS: readonly SortField[] = ['volume', 'oi', 'change', 'funding', 'basis', 'spread', 'depth'];
+
+/** Sort fields that need L2 order book enrichment. */
+export const BOOK_SORT_FIELDS: readonly SortField[] = ['spread', 'depth'];
 
 export interface ScanFilters {
   minVolume?: number;
@@ -248,6 +251,10 @@ export function screenMarkets(markets: MarketSnapshot[], filters: ScanFilters): 
         return Math.abs(b.annualisedFundingPct) - Math.abs(a.annualisedFundingPct);
       case 'basis':
         return Math.abs(b.basisBps) - Math.abs(a.basisBps);
+      case 'spread':
+      case 'depth':
+        // Book sorts are applied after L2 enrichment; rank candidates by volume first.
+        return b.volume24hUsd - a.volume24hUsd;
     }
   });
 

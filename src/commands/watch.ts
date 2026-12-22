@@ -3,6 +3,22 @@ import { createRestClient, createWebsocketClient, networkLabel } from '../client
 import { formatPrice, formatSignedPct, formatUsd } from '../format.js';
 import { parsePerpMarkets, type MarketSnapshot } from '../metrics.js';
 import { dispatchWebhook, validateWebhookUrl } from '../webhook.js';
+import {
+  csvEscape,
+  parseExportFormat,
+  resolveExportFormat,
+  type ExportFormat,
+} from '../export.js';
+import { appendFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+function readFileSize(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+}
 
 export function parseCoinFilter(raw: string | undefined): Set<string> | null {
   if (!raw) {
@@ -18,6 +34,27 @@ export function parseCoinFilter(raw: string | undefined): Set<string> | null {
   return new Set(coins);
 }
 
+export const WATCH_CSV_COLUMNS = [
+  'timestamp',
+  'network',
+  'coin',
+  'previousPx',
+  'currentPx',
+  'movePct',
+  'volume24hUsd',
+  'openInterestUsd',
+  'webhookMode',
+  'summary',
+] as const;
+
+/** Formats one watch alert for a JSONL or CSV log file. */
+export function formatWatchAlertLine(record: Record<string, unknown>, format: ExportFormat): string {
+  if (format === 'csv') {
+    return WATCH_CSV_COLUMNS.map((col) => csvEscape(record[col])).join(',') + '\n';
+  }
+  return JSON.stringify(record) + '\n';
+}
+
 export async function runWatchCommand(flags: Record<string, string | boolean>): Promise<void> {
   const testnet = readBoolFlag(flags, 'testnet');
   const json = readBoolFlag(flags, 'json');
@@ -30,6 +67,25 @@ export async function runWatchCommand(flags: Record<string, string | boolean>): 
   const durationSec = readNumberFlag(flags, 'duration', { min: 1, max: 86_400, integer: true });
   const webhookRaw = readStringFlag(flags, 'webhook') ?? process.env.HYPERLIQUID_SCREENER_WEBHOOK;
   const webhookUrl = webhookRaw ? validateWebhookUrl(webhookRaw) : undefined;
+
+  const outFile = readStringFlag(flags, 'out');
+  const formatFlag = parseExportFormat(readStringFlag(flags, 'format'));
+  if (formatFlag === 'json') {
+    throw new Error('watch --out supports jsonl or csv (alerts are appended as they happen).');
+  }
+  if (formatFlag && !outFile) {
+    throw new Error('--format requires --out <file>.');
+  }
+  const outFormat: ExportFormat | undefined = outFile ? resolveExportFormat(outFile, formatFlag) : undefined;
+  const outPath = outFile ? resolve(outFile) : undefined;
+  let alertsLogged = 0;
+
+  if (outPath && outFormat) {
+    mkdirSync(dirname(outPath), { recursive: true });
+    if (outFormat === 'csv' && (!existsSync(outPath) || readFileSize(outPath) === 0)) {
+      appendFileSync(outPath, WATCH_CSV_COLUMNS.join(',') + '\n', 'utf8');
+    }
+  }
 
   if (live && !webhookUrl) {
     throw new Error('--live requires --webhook https://... (or HYPERLIQUID_SCREENER_WEBHOOK).');
@@ -74,6 +130,7 @@ export async function runWatchCommand(flags: Record<string, string | boolean>): 
         cooldownSec +
         's, webhook=' +
         (webhookUrl ? (live ? 'LIVE' : 'DRY-RUN') : 'off') +
+        (outFile ? ', log=' + outFile : '') +
         ')',
     );
   } else {
@@ -116,10 +173,17 @@ export async function runWatchCommand(flags: Record<string, string | boolean>): 
             event: 'watch_stopped',
             updatesSeen,
             alertsTriggered,
+            ...(outPath ? { alertsLogged, logPath: outPath } : {}),
           }),
         );
       } else {
-        console.log('Watch stopped. Updates seen: ' + updatesSeen + ', alerts triggered: ' + alertsTriggered);
+        console.log(
+          'Watch stopped. Updates seen: ' +
+            updatesSeen +
+            ', alerts triggered: ' +
+            alertsTriggered +
+            (outFile ? ', alerts logged: ' + alertsLogged + ' (' + outFile + ')' : ''),
+        );
       }
       resolve();
     };
@@ -209,6 +273,15 @@ export async function runWatchCommand(flags: Record<string, string | boolean>): 
         } else {
           const prefix = webhookUrl ? (live ? '[ALERT LIVE] ' : '[ALERT DRY-RUN] ') : '[MOVE] ';
           console.log(prefix + summary);
+        }
+
+        if (outPath && outFormat) {
+          try {
+            appendFileSync(outPath, formatWatchAlertLine(eventRecord, outFormat), 'utf8');
+            alertsLogged += 1;
+          } catch (err) {
+            console.error('Alert log write error:', err instanceof Error ? err.message : String(err));
+          }
         }
 
         if (webhookUrl) {
