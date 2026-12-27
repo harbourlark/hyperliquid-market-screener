@@ -17,6 +17,19 @@ All four commands work out of the box with no API key, support `--testnet` for H
 
 Requires Node.js 20 or newer.
 
+From npm, with Node.js 20 or newer:
+
+```bash
+# Run without installing
+npx --yes hyperliquid-market-screener --help
+
+# Or install globally, which adds the hl-screener command
+npm install -g hyperliquid-market-screener
+hl-screener --help
+```
+
+Or from a clone of this repository:
+
 ```bash
 git clone https://github.com/harbourlark/hyperliquid-market-screener.git
 cd hyperliquid-market-screener
