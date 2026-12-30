@@ -270,6 +270,24 @@ Safety guards:
 - Insecure `http://` webhook URLs are rejected; only `https://` endpoints are accepted.
 - Invalid `--sort` values, `--book-limit` above 100, negative thresholds, and inverted `--min-*` / `--max-*` bounds exit with a non-zero status code before making network calls.
 
+### Snapshots and market changes
+
+`snapshot` saves every active perpetual market. `changes` reads the network and HIP-3 DEX from that file, downloads current data and reports changes in price, open interest, rolling 24-hour volume and funding. It also lists newly active markets, removed markets and funding rate reversals.
+
+```sh
+hl-screener snapshot --out snapshots/markets.json
+hl-screener changes --before snapshots/markets.json --sort oi --limit 20
+hl-screener changes --before snapshots/markets.json --coins BTC,ETH,SOL --sort price --out changes.csv
+
+# Compare two saved snapshots without downloading market data
+hl-screener changes --before snapshots/markets.json --against snapshots/later.json --json
+
+# Show only markets whose funding changed between positive and negative
+hl-screener changes --before snapshots/markets.json --funding-reversals --update
+```
+
+Sort with `--sort oi`, `price`, `volume` or `funding`, by descending absolute change. `--min-volume` keeps markets whose 24-hour volume reaches that USD amount in either snapshot. The market-wide totals and the lists of added and removed markets always cover the whole DEX. `--update` replaces the saved baseline after calculating the comparison. To track a HIP-3 DEX, save its snapshot with `hl-screener snapshot --dex xyz --out snapshots/xyz.json`.
+
 ## Development
 
 ```bash

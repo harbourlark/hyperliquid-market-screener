@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs, readBoolFlag } from './args.js';
 import { loadDotEnv } from './client.js';
+import { runChangesCommand, runSnapshotCommand } from './commands/changes.js';
 import { runAnomaliesCommand } from './commands/anomalies.js';
 import { runScanCommand } from './commands/scan.js';
 import { runStatsCommand } from './commands/stats.js';
@@ -18,6 +19,8 @@ Commands:
   scan        Filter and sort perpetual markets by volume, OI, 24h change, funding APR, or basis
               (--book adds L2 spread, depth, and imbalance; --alert-* filters; --out exports)
   anomalies   Surface extreme funding rates, mark-oracle basis dislocations, and high Vol/OI turnover
+  snapshot    Save all active perpetual markets to a file (--out <file>)
+  changes     Compare current markets with a saved snapshot (--before <file>)
   watch       Stream live WebSocket allMids moves with dry-run webhook alerts (--live to dispatch)
               (--out <file> appends each alert to a JSONL or CSV log)
 
@@ -55,6 +58,12 @@ async function main(): Promise<void> {
       return;
     case 'anomalies':
       await runAnomaliesCommand(parsed.flags);
+      return;
+    case 'snapshot':
+      await runSnapshotCommand(parsed.flags);
+      return;
+    case 'changes':
+      await runChangesCommand(parsed.flags);
       return;
     case 'watch':
       await runWatchCommand(parsed.flags);
