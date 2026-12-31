@@ -209,6 +209,27 @@ timestamp,coin,markPx,change24hPct,volume24hUsd,openInterestUsd,annualisedFundin
 2026-12-22T09:33:53.194Z,USELESS,0.10968,-10.4872,2926374.84,4406948.76,53.9959,13.6949,0.664,funding_apr|change_pct,Funding +54.00% APR (longs pay); 24h change -10.49%
 ```
 
+### `sectors`
+
+Compare crypto, stock, commodity, index, forex and other sectors across the primary perpetual DEX and every HIP-3 DEX. Uncategorised primary markets are treated as crypto; other markets without a category appear as `uncategorised`.
+
+```bash
+hl-screener sectors
+hl-screener sectors --sector stocks,commodities --min-volume 1000000 --sort oi --limit 20
+hl-screener sectors --search nvidia --view markets --out nvidia.csv
+hl-screener sectors --view cross-listed --out cross-listed.json
+hl-screener sectors --dex xyz --testnet --json
+```
+
+- `--view summary` is the default without filters. With `--sector` or `--search`, the default view lists markets.
+- `--sector` accepts comma-separated sector names. `--search` matches market names, display names and keywords.
+- `--view cross-listed` groups markets with the same ticker and sector on different DEXs. Contract definitions can differ between DEXs.
+- For markets, `--sort` accepts `volume`, `oi`, `gainers`, `losers` or `funding`.
+- `--min-volume` filters markets before aggregation. `--limit` defaults to 20 output rows.
+- `--out` exports JSON, JSONL or CSV according to the file extension, or the explicit `--format`.
+
+Sector change is weighted by 24-hour trading volume. If one DEX fails, the command returns the remaining DEXs, reports the failure and exits with code 2.
+
 ### `anomalies`
 
 Screens perpetuals above `--min-oi` (default `$100,000`) and ranks the top outliers across three analytics tables:
