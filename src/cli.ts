@@ -6,6 +6,7 @@ import { runAnomaliesCommand } from './commands/anomalies.js';
 import { runScanCommand } from './commands/scan.js';
 import { runStatsCommand } from './commands/stats.js';
 import { runSectorsCommand } from './commands/sectors.js';
+import { runSpotCommand } from './commands/spot.js';
 import { runWatchCommand } from './commands/watch.js';
 
 function printHelp(): void {
@@ -21,6 +22,7 @@ Commands:
               (--book adds L2 spread, depth, and imbalance; --alert-* filters; --out exports)
   anomalies   Surface extreme funding rates, mark-oracle basis dislocations, and high Vol/OI turnover
   sectors     Compare sectors across the primary DEX and all HIP-3 DEXs (--sector, --view, --out)
+  spot        Screen Hyperliquid spot pairs by volume, 24h change, quote token or circulating value
   snapshot    Save all active perpetual markets to a file (--out <file>)
   changes     Compare current markets with a saved snapshot (--before <file>)
   watch       Stream live WebSocket allMids moves with dry-run webhook alerts (--live to dispatch)
@@ -63,6 +65,10 @@ async function main(): Promise<void> {
       return;
     case 'sectors':
       await runSectorsCommand(parsed.flags);
+      return;
+    case 'spot':
+      if (parsed.positionals.length) throw new Error('Unexpected argument for spot: ' + parsed.positionals[0]);
+      await runSpotCommand(parsed.flags);
       return;
     case 'snapshot':
       await runSnapshotCommand(parsed.flags);

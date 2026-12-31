@@ -9,6 +9,7 @@ Zero-API-key TypeScript CLI for Hyperliquid stats, market screening, funding and
 - **`stats`**: Market-wide Hyperliquid perpetuals overview covering total 24h notional volume, total open interest, active market count, median and extreme annualised funding rates, and top markets by volume, gainers, and losers.
 - **`scan`**: Filter and sort all active perpetual markets by 24h volume (`--min-volume`), open interest (`--min-oi`), 24h price change (`--min-change`, `--max-change`), annualised funding rate (`--min-funding`, `--max-funding`), and mark-oracle basis (`--min-basis`). Add live L2 order book liquidity with `--book`, keep only markets that trigger funding, price, or spread alerts with `--alert-*`, and export results to JSONL, CSV, or JSON with `--out`.
 - **`anomalies`**: Surface extreme annualised funding rates, the widest mark-versus-oracle basis dislocations, and the highest volume-to-open-interest turnover markets above an open interest floor.
+- **`spot`**: Screen Hyperliquid Spot markets by quote token, volume, 24h price change and circulating value, with readable token pairs and API identifiers.
 - **`watch`**: Stream live Hyperliquid WebSocket `allMids` updates (`WebsocketClient` with `connectionTimeout: 10_000`) to detect intraday price moves across filtered perpetual markets, with dry-run webhook alerts by default and `--live` opt-in. Append every move alert to a JSONL or CSV log with `--out`.
 
 All four commands work out of the box with no API key, support `--testnet` for Hyperliquid testnet endpoints, accept `--dex <name>` for HIP-3 builder-deployed perpetual DEXs, and emit structured JSON or NDJSON with `--json`.
@@ -229,6 +230,34 @@ hl-screener sectors --dex xyz --testnet --json
 - `--out` exports JSON, JSONL or CSV according to the file extension, or the explicit `--format`.
 
 Sector change is weighted by 24-hour trading volume. If one DEX fails, the command returns the remaining DEXs, reports the failure and exits with code 2.
+
+### `spot`
+
+Screen public Hyperliquid Spot markets with no API key. The command uses `RestClient.getSpotAssetContexts()` from `@siebly/hyperliquid-api` and translates internal identifiers such as `@107` into readable token pairs. The API identifier is retained for order book, candle and WebSocket requests.
+
+```bash
+hl-screener spot --min-volume 100000 --limit 20
+hl-screener spot --search hype
+hl-screener spot --sort gainers --min-volume 50000 --out spot-gainers.csv
+hl-screener spot --max-change -5 --sort losers --json
+hl-screener spot --quote all --include-inactive --testnet --out spot.json
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| --quote <token> | USDC | Quote token, or `all` for every quote token |
+| --search <text> | none | Match the pair, API identifier, token name or token ID |
+| --min-volume <amount> | none | Minimum 24-hour volume in the quote token |
+| --min-change <pct> | none | Minimum 24-hour price change percentage |
+| --max-change <pct> | none | Maximum 24-hour price change percentage |
+| --include-inactive | false | Include pairs with no trading volume in the last 24 hours |
+| --sort <field> | volume | Sort by volume, change (absolute), gainers, losers or market-cap |
+| --limit <n> | 20 | Maximum rows (1 to 5000) |
+| --out <file> | none | Export to CSV, JSON or JSONL; --format overrides the file extension |
+
+Also accepts --testnet and --json. Prices, volume and circulating value are expressed in the quote token. With --quote all, values in different quote tokens are not converted, so compare them accordingly. Circulating value is the circulating supply multiplied by the spot mark price.
+
+See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) for building applications with these public market data methods.
 
 ### `anomalies`
 
