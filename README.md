@@ -338,6 +338,10 @@ hl-screener changes --before snapshots/markets.json --funding-reversals --update
 
 Sort with `--sort oi`, `price`, `volume` or `funding`, by descending absolute change. `--min-volume` keeps markets whose 24-hour volume reaches that USD amount in either snapshot. The market-wide totals and the lists of added and removed markets always cover the whole DEX. `--update` replaces the saved baseline after calculating the comparison. To track a HIP-3 DEX, save its snapshot with `hl-screener snapshot --dex xyz --out snapshots/xyz.json`.
 
+## Alpine.js browser dashboard
+
+The [Alpine.js dashboard](examples/alpine-dashboard/) adds an interactive browser view for Hyperliquid and HIP-3 perpetual markets and L2 order books, with persistent favourites and price comparisons across all 10 exchanges supported by Siebly SDKs. It has its own dependencies and requires Node.js 24 or later.
+
 ## Development
 
 ```bash

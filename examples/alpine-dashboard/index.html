@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperliquid and multi-exchange market explorer</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f7fa;color:#172033}
+main{max-width:1200px;margin:auto;padding:20px}section{background:white;padding:18px;margin:16px 0;border-radius:10px}
+label{display:inline-flex;gap:6px;align-items:center;margin:5px 12px 5px 0}
+input,select,button{font:inherit;padding:6px 9px}button{cursor:pointer}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.error{color:#b42318}[x-cloak]{display:none!important}
+</style>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<main x-data="explorer" x-cloak>
+<h1>Hyperliquid and multi-exchange market explorer</h1>
+<p>Network: <strong x-text="network"></strong>. Public, read-only market data.</p>
+<p class="error" role="alert" x-show="error" x-text="error"></p>
+<section>
+<h2>Hyperliquid perpetual markets</h2>
+<label>Market venue
+<select x-model="dex" @change="changeDex()">
+<template x-for="d in dexes" :key="'dex-'+d"><option :value="d" x-text="d || 'Hyperliquid'" :selected="d===dex"></option></template>
+</select></label>
+<label>Search <input type="search" x-model="search" placeholder="BTC"></label>
+<label>Sort by
+<select x-model="sort">
+<option value="volume24h">24-hour volume</option>
+<option value="openInterestNotional">Open interest</option>
+<option value="change24hPercent">24-hour change</option>
+<option value="fundingPercent">Hourly funding</option>
+</select></label>
+<label><input type="checkbox" x-model="favouritesOnly"> Favourites only</label>
+<button @click="togglePause()" x-text="paused?'Resume updates':'Pause updates'"></button>
+<button @click="refresh()" :disabled="loading">Refresh now</button>
+<p aria-live="polite"><span x-text="filteredCount"></span> markets.
+<span x-show="updated">Updated <span x-text="updated"></span>.</span>
+<span x-show="loading">Loading...</span></p>
+<div class="scroll"><table>
+<thead><tr><th>Market</th><th>Price</th><th>24-hour change</th><th>Hourly funding</th><th>Open interest</th><th>24-hour volume</th><th>Favourite</th></tr></thead>
+<tbody><template x-for="row in visible" :key="row.coin"><tr>
+<td><button @click="select(row.coin)" :aria-pressed="selected===row.coin" x-text="row.coin"></button></td>
+<td x-text="fmt(row.price)"></td><td x-text="pct(row.change24hPercent)"></td>
+<td x-text="pct(row.fundingPercent,4)"></td><td x-text="compact(row.openInterestNotional)"></td>
+<td x-text="compact(row.volume24h)"></td>
+<td><button @click="toggleFavourite(row.coin)" :aria-pressed="favourites.includes(favouriteKey(row.coin))" :aria-label="'Favourite '+row.coin" x-text="favourites.includes(favouriteKey(row.coin))?'Saved':'Save'"></button></td>
+</tr></template></tbody>
+</table></div>
+<p x-show="!loading && filteredCount===0">No matching markets.</p>
+<button x-show="filteredCount>limit" @click="limit+=25">Show more</button>
+</section>
+<section>
+<h2>Order book: <span x-text="selected"></span></h2>
+<p class="error" role="alert" x-show="bookError" x-text="bookError"></p>
+<template x-if="book"><div>
+<p>Spread: <span x-text="fixed(book.spreadBps)"></span> basis points.
+<span x-show="book.bidSharePercent!==null">Bid share of displayed depth: <span x-text="pct(book.bidSharePercent)"></span>.</span></p>
+<div class="grid">
+<table><caption>Bids</caption><thead><tr><th>Price</th><th>Size</th><th>Cumulative value</th></tr></thead>
+<tbody><template x-for="l in book.bids" :key="l.price"><tr><td x-text="fmt(l.price)"></td><td x-text="fmt(l.size)"></td><td x-text="fixed(l.cumulative)"></td></tr></template></tbody></table>
+<table><caption>Asks</caption><thead><tr><th>Price</th><th>Size</th><th>Cumulative value</th></tr></thead>
+<tbody><template x-for="l in book.asks" :key="l.price"><tr><td x-text="fmt(l.price)"></td><td x-text="fmt(l.size)"></td><td x-text="fixed(l.cumulative)"></td></tr></template></tbody></table>
+</div></div></template>
+</section>
+<section>
+<h2>Prices across exchanges</h2>
+<p>Hyperliquid shows perpetual midpoint or mark prices. The other exchanges show the last traded Spot prices. Quote currencies differ, so prices are not directly interchangeable.</p>
+<form x-ref="comparison" @submit.prevent="compare()">
+<label>Asset <select x-model="asset"><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+<button type="submit" :disabled="comparing">Compare prices</button>
+</form>
+<p x-show="comparing">Loading prices...</p>
+<p class="error" role="alert" x-show="compareError" x-text="compareError"></p>
+<template x-if="comparison"><div class="scroll">
+<p>Asset: <strong x-text="comparisonAsset"></strong></p>
+<table><thead><tr><th>Exchange</th><th>Market</th><th>Quote</th><th>Price</th><th>Spread (basis points)</th><th>Status</th></tr></thead>
+<tbody><template x-for="t in comparison.tickers" :key="t.exchange+':'+t.asset"><tr>
+<td x-text="t.exchange"></td><td x-text="t.market"></td><td x-text="t.quote"></td>
+<td x-text="fmt(t.price)"></td><td x-text="fixed(t.spreadBps)"></td><td x-text="status(t.exchange)"></td>
+</tr></template></tbody></table>
+<template x-for="e in comparison.exchanges.filter(e=>e.error)" :key="e.exchange"><p class="error"><span x-text="e.exchange"></span>: <span x-text="e.error"></span></p></template>
+</div></template>
+</section>
+</main>
+</body>
+</html>
